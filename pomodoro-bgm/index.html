@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ポモドーロ + BGM</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --work-color: #e05c5c;
+    --break-color: #5cb85c;
+    --long-color: #5b9bd5;
+    --bg: #1a1a2e;
+    --surface: #16213e;
+    --surface2: #0f3460;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: var(--work-color);
+    --radius: 16px;
+  }
+
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  .app {
+    width: 100%;
+    max-width: 420px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  h1 {
+    text-align: center;
+    font-size: 1.1rem;
+    font-weight: 500;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  /* Mode tabs */
+  .mode-tabs {
+    display: flex;
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 4px;
+    gap: 4px;
+  }
+
+  .mode-tab {
+    flex: 1;
+    padding: 8px 4px;
+    border: none;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: inherit;
+  }
+
+  .mode-tab.active {
+    background: var(--accent);
+    color: white;
+    font-weight: 600;
+  }
+
+  /* Timer ring */
+  .timer-wrap {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    position: relative;
+  }
+
+  .ring-svg {
+    transform: rotate(-90deg);
+    filter: drop-shadow(0 0 12px color-mix(in srgb, var(--accent) 40%, transparent));
+  }
+
+  .ring-bg {
+    fill: none;
+    stroke: var(--surface);
+    stroke-width: 8;
+  }
+
+  .ring-progress {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 8;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 1s linear, stroke 0.4s;
+  }
+
+  .timer-center {
+    position: absolute;
+    text-align: center;
+    pointer-events: none;
+  }
+
+  .timer-display {
+    font-size: 3.5rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -2px;
+    line-height: 1;
+  }
+
+  .timer-label {
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-top: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  /* Controls */
+  .controls {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .btn {
+    border: none;
+    border-radius: 50px;
+    cursor: pointer;
+    font-family: inherit;
+    font-weight: 600;
+    transition: all 0.15s;
+  }
+
+  .btn:active { transform: scale(0.96); }
+
+  .btn-main {
+    flex: 1;
+    padding: 14px;
+    background: var(--accent);
+    color: white;
+    font-size: 1rem;
+    letter-spacing: 0.05em;
+  }
+
+  .btn-main:hover { filter: brightness(1.1); }
+
+  .btn-icon {
+    width: 48px;
+    height: 48px;
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 1.1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .btn-icon:hover { background: var(--surface2); color: var(--text); }
+
+  /* Sessions */
+  .sessions {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .session-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--surface2);
+    transition: background 0.3s;
+  }
+
+  .session-dot.done { background: var(--accent); }
+
+  /* BGM panel */
+  .bgm-panel {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .bgm-label {
+    font-size: 0.75rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .bgm-badge {
+    font-size: 0.65rem;
+    padding: 2px 8px;
+    border-radius: 20px;
+    background: var(--surface2);
+    color: var(--muted);
+    transition: all 0.3s;
+  }
+
+  .bgm-badge.playing {
+    background: #22c55e22;
+    color: #22c55e;
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.6; }
+  }
+
+  .bgm-sounds {
+    display: flex;
+    gap: 8px;
+  }
+
+  .sound-btn {
+    flex: 1;
+    padding: 10px 6px;
+    border: 2px solid var(--surface2);
+    border-radius: 10px;
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 0.75rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .sound-btn .icon { font-size: 1.3rem; }
+
+  .sound-btn:hover {
+    border-color: var(--accent);
+    color: var(--text);
+  }
+
+  .sound-btn.active {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    color: var(--text);
+  }
+
+  .volume-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .vol-icon { font-size: 0.9rem; color: var(--muted); }
+
+  input[type=range] {
+    flex: 1;
+    -webkit-appearance: none;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--surface2);
+    outline: none;
+    cursor: pointer;
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    transition: background 0.3s;
+  }
+
+  /* Notification */
+  .toast {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-60px);
+    background: var(--surface2);
+    color: var(--text);
+    padding: 10px 20px;
+    border-radius: 50px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    transition: transform 0.3s ease;
+    white-space: nowrap;
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+
+  .toast.show { transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>🍅 Pomodoro + BGM</h1>
+
+  <div class="mode-tabs">
+    <button class="mode-tab active" data-mode="work">作業 25分</button>
+    <button class="mode-tab" data-mode="break">休憩 5分</button>
+    <button class="mode-tab" data-mode="long">長休憩 15分</button>
+  </div>
+
+  <div class="timer-wrap">
+    <svg class="ring-svg" width="220" height="220" viewBox="0 0 220 220">
+      <circle class="ring-bg" cx="110" cy="110" r="96"/>
+      <circle class="ring-progress" id="ring" cx="110" cy="110" r="96"
+        stroke-dasharray="603.19" stroke-dashoffset="0"/>
+    </svg>
+    <div class="timer-center">
+      <div class="timer-display" id="display">25:00</div>
+      <div class="timer-label" id="phase-label">作業中</div>
+    </div>
+  </div>
+
+  <div class="sessions" id="sessions">
+    <div class="session-dot"></div>
+    <div class="session-dot"></div>
+    <div class="session-dot"></div>
+    <div class="session-dot"></div>
+  </div>
+
+  <div class="controls">
+    <button class="btn btn-icon" id="btn-reset" title="リセット">↺</button>
+    <button class="btn btn-main" id="btn-start">スタート</button>
+    <button class="btn btn-icon" id="btn-skip" title="スキップ">⏭</button>
+  </div>
+
+  <div class="bgm-panel">
+    <div class="bgm-label">
+      <span>アンビエント BGM</span>
+      <span class="bgm-badge" id="bgm-badge">停止中</span>
+    </div>
+    <div class="bgm-sounds">
+      <button class="sound-btn" data-sound="rain">
+        <span class="icon">🌧️</span>雨音
+      </button>
+      <button class="sound-btn" data-sound="cafe">
+        <span class="icon">☕</span>カフェ
+      </button>
+      <button class="sound-btn" data-sound="white">
+        <span class="icon">🌊</span>ホワイト
+      </button>
+      <button class="sound-btn" data-sound="off">
+        <span class="icon">🔇</span>なし
+      </button>
+    </div>
+    <div class="volume-row">
+      <span class="vol-icon">🔈</span>
+      <input type="range" id="volume" min="0" max="100" value="40">
+      <span class="vol-icon">🔊</span>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── State ──────────────────────────────────────────────
+const MODES = {
+  work:  { label: '作業中',   minutes: 25, color: '#e05c5c' },
+  break: { label: '休憩中',   minutes: 5,  color: '#5cb85c' },
+  long:  { label: '長休憩中', minutes: 15, color: '#5b9bd5' },
+};
+
+let mode       = 'work';
+let totalSecs  = 25 * 60;
+let remaining  = totalSecs;
+let running    = false;
+let interval   = null;
+let sessions   = 0;  // completed work sessions
+let currentSound = null;
+let audioCtx   = null;
+let gainNode   = null;
+let soundNodes = [];
+
+// ── DOM ───────────────────────────────────────────────
+const display    = document.getElementById('display');
+const phaseLabel = document.getElementById('phase-label');
+const ring       = document.getElementById('ring');
+const btnStart   = document.getElementById('btn-start');
+const btnReset   = document.getElementById('btn-reset');
+const btnSkip    = document.getElementById('btn-skip');
+const sessionDots= document.querySelectorAll('.session-dot');
+const volSlider  = document.getElementById('volume');
+const bgmBadge   = document.getElementById('bgm-badge');
+const toastEl    = document.getElementById('toast');
+
+const CIRCUMFERENCE = 2 * Math.PI * 96; // ≈ 603.19
+
+// ── Timer ─────────────────────────────────────────────
+function setMode(m) {
+  mode = m;
+  totalSecs = MODES[m].minutes * 60;
+  remaining = totalSecs;
+  running = false;
+  clearInterval(interval);
+  btnStart.textContent = 'スタート';
+
+  document.querySelectorAll('.mode-tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.mode === m);
+  });
+
+  document.documentElement.style.setProperty('--accent', MODES[m].color);
+  phaseLabel.textContent = MODES[m].label;
+  render();
+}
+
+function render() {
+  const m = String(Math.floor(remaining / 60)).padStart(2, '0');
+  const s = String(remaining % 60).padStart(2, '0');
+  display.textContent = `${m}:${s}`;
+  document.title = running ? `${m}:${s} — ポモドーロ` : 'ポモドーロ + BGM';
+
+  const progress = remaining / totalSecs;
+  const offset = CIRCUMFERENCE * (1 - progress);
+  ring.style.strokeDashoffset = offset;
+  ring.style.stroke = MODES[mode].color;
+}
+
+function tick() {
+  if (remaining <= 0) {
+    clearInterval(interval);
+    running = false;
+    btnStart.textContent = 'スタート';
+    onComplete();
+    return;
+  }
+  remaining--;
+  render();
+}
+
+function onComplete() {
+  ring.style.strokeDashoffset = '0';
+  playBell();
+
+  if (mode === 'work') {
+    sessions++;
+    updateDots();
+    if (sessions % 4 === 0) {
+      showToast('🎉 4セッション完了！長休憩どうぞ');
+      setTimeout(() => setMode('long'), 1200);
+    } else {
+      showToast('✅ 作業完了！短い休憩を取りましょう');
+      setTimeout(() => setMode('break'), 1200);
+    }
+  } else {
+    showToast('▶️ 休憩終わり！作業再開しましょう');
+    setTimeout(() => setMode('work'), 1200);
+  }
+}
+
+function updateDots() {
+  sessionDots.forEach((dot, i) => {
+    dot.classList.toggle('done', i < sessions % 4 || (sessions % 4 === 0 && sessions > 0 && i === 3));
+    if (sessions % 4 === 0 && sessions > 0) {
+      // reset all after 4
+      setTimeout(() => {
+        sessionDots.forEach(d => d.classList.remove('done'));
+      }, 1400);
+    }
+  });
+}
+
+btnStart.addEventListener('click', () => {
+  if (running) {
+    running = false;
+    clearInterval(interval);
+    btnStart.textContent = 'スタート';
+  } else {
+    running = true;
+    interval = setInterval(tick, 1000);
+    btnStart.textContent = '一時停止';
+    if (currentSound && currentSound !== 'off') startBGM(currentSound);
+  }
+});
+
+btnReset.addEventListener('click', () => {
+  clearInterval(interval);
+  running = false;
+  btnStart.textContent = 'スタート';
+  remaining = totalSecs;
+  render();
+});
+
+btnSkip.addEventListener('click', () => {
+  clearInterval(interval);
+  running = false;
+  remaining = 0;
+  onComplete();
+});
+
+document.querySelectorAll('.mode-tab').forEach(tab => {
+  tab.addEventListener('click', () => setMode(tab.dataset.mode));
+});
+
+// ── Toast ─────────────────────────────────────────────
+let toastTimer;
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 3000);
+}
+
+// ── Audio Context ─────────────────────────────────────
+function ensureAudio() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    gainNode = audioCtx.createGain();
+    gainNode.connect(audioCtx.destination);
+    gainNode.gain.value = volSlider.value / 100;
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+function stopBGM() {
+  soundNodes.forEach(n => {
+    try { n.stop(); } catch(e) {}
+    try { n.disconnect(); } catch(e) {}
+  });
+  soundNodes = [];
+}
+
+// ── Rain ──────────────────────────────────────────────
+function makeRain() {
+  ensureAudio();
+  stopBGM();
+
+  // Broadband noise for rain
+  const bufferSize = audioCtx.sampleRate * 2;
+  const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+
+  const source = audioCtx.createBufferSource();
+  source.buffer = buffer;
+  source.loop = true;
+
+  // Bandpass filter to shape into rain character
+  const bp = audioCtx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.value = 1200;
+  bp.Q.value = 0.3;
+
+  const lp = audioCtx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 4000;
+
+  // Gentle tremolo for realism
+  const lfo = audioCtx.createOscillator();
+  lfo.frequency.value = 0.08;
+  const lfoGain = audioCtx.createGain();
+  lfoGain.gain.value = 0.06;
+  lfo.connect(lfoGain);
+  lfoGain.connect(gainNode.gain);
+  lfo.start();
+
+  source.connect(bp);
+  bp.connect(lp);
+  lp.connect(gainNode);
+  source.start();
+
+  soundNodes = [source, lfo];
+}
+
+// ── Cafe ──────────────────────────────────────────────
+function makeCafe() {
+  ensureAudio();
+  stopBGM();
+
+  const sr = audioCtx.sampleRate;
+  const nodes = [];
+
+  // Base low rumble (HVAC, crowd murmur)
+  const bufSize = sr * 4;
+  const buf = audioCtx.createBuffer(1, bufSize, sr);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < bufSize; i++) d[i] = Math.random() * 2 - 1;
+
+  const src = audioCtx.createBufferSource();
+  src.buffer = buf;
+  src.loop = true;
+
+  const lp = audioCtx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 300;
+  lp.Q.value = 0.8;
+
+  const murmurGain = audioCtx.createGain();
+  murmurGain.gain.value = 0.4;
+
+  src.connect(lp);
+  lp.connect(murmurGain);
+  murmurGain.connect(gainNode);
+  src.start();
+  nodes.push(src);
+
+  // Occasional cup/plate clinks
+  function schedClink() {
+    if (!soundNodes.includes(nodes[0])) return; // stopped
+    const delay = 3 + Math.random() * 7;
+    setTimeout(() => {
+      if (!soundNodes.includes(nodes[0])) return;
+      const osc = audioCtx.createOscillator();
+      const eg = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = 1800 + Math.random() * 600;
+      eg.gain.setValueAtTime(0.08 + Math.random() * 0.06, audioCtx.currentTime);
+      eg.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.18);
+      osc.connect(eg);
+      eg.connect(gainNode);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.18);
+      schedClink();
+    }, delay * 1000);
+  }
+  schedClink();
+
+  // Chair scrape (low-freq transient)
+  function schedScrape() {
+    if (!soundNodes.includes(nodes[0])) return;
+    const delay = 8 + Math.random() * 14;
+    setTimeout(() => {
+      if (!soundNodes.includes(nodes[0])) return;
+      const oscS = audioCtx.createOscillator();
+      const egS = audioCtx.createGain();
+      oscS.type = 'sawtooth';
+      oscS.frequency.setValueAtTime(180, audioCtx.currentTime);
+      oscS.frequency.linearRampToValueAtTime(80, audioCtx.currentTime + 0.3);
+      egS.gain.setValueAtTime(0.04, audioCtx.currentTime);
+      egS.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.3);
+      const hpS = audioCtx.createBiquadFilter();
+      hpS.type = 'highpass';
+      hpS.frequency.value = 100;
+      oscS.connect(hpS);
+      hpS.connect(egS);
+      egS.connect(gainNode);
+      oscS.start();
+      oscS.stop(audioCtx.currentTime + 0.3);
+      schedScrape();
+    }, delay * 1000);
+  }
+  schedScrape();
+
+  soundNodes = nodes;
+}
+
+// ── White noise ───────────────────────────────────────
+function makeWhite() {
+  ensureAudio();
+  stopBGM();
+
+  const bufSize = audioCtx.sampleRate * 2;
+  const buffer = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+
+  const source = audioCtx.createBufferSource();
+  source.buffer = buffer;
+  source.loop = true;
+
+  // Shape into ocean wave rhythm
+  const lp = audioCtx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 800;
+
+  const lfo = audioCtx.createOscillator();
+  lfo.frequency.value = 0.12;
+  lfo.type = 'sine';
+  const lfoGain = audioCtx.createGain();
+  lfoGain.gain.value = 0.15;
+  lfo.connect(lfoGain);
+  lfoGain.connect(gainNode.gain);
+  lfo.start();
+
+  source.connect(lp);
+  lp.connect(gainNode);
+  source.start();
+
+  soundNodes = [source, lfo];
+}
+
+// ── Bell ──────────────────────────────────────────────
+function playBell() {
+  ensureAudio();
+  const freqs = [523, 659, 784, 1047]; // C5 major chord
+  freqs.forEach((f, i) => {
+    const osc = audioCtx.createOscillator();
+    const eg = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = f;
+    const t = audioCtx.currentTime + i * 0.08;
+    eg.gain.setValueAtTime(0, t);
+    eg.gain.linearRampToValueAtTime(0.18, t + 0.01);
+    eg.gain.exponentialRampToValueAtTime(0.0001, t + 1.8);
+    osc.connect(eg);
+    eg.connect(audioCtx.destination);
+    osc.start(t);
+    osc.stop(t + 1.8);
+  });
+}
+
+// ── BGM controls ──────────────────────────────────────
+function startBGM(sound) {
+  if (sound === 'rain')  makeRain();
+  else if (sound === 'cafe')  makeCafe();
+  else if (sound === 'white') makeWhite();
+  else stopBGM();
+  updateBadge(sound);
+}
+
+function updateBadge(sound) {
+  const names = { rain: '🌧️ 雨音', cafe: '☕ カフェ', white: '🌊 ホワイト', off: null };
+  if (sound && sound !== 'off' && names[sound]) {
+    bgmBadge.textContent = '再生中: ' + names[sound];
+    bgmBadge.classList.add('playing');
+  } else {
+    bgmBadge.textContent = '停止中';
+    bgmBadge.classList.remove('playing');
+  }
+}
+
+document.querySelectorAll('.sound-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.sound-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentSound = btn.dataset.sound;
+
+    if (currentSound === 'off') {
+      stopBGM();
+      updateBadge('off');
+    } else if (running) {
+      startBGM(currentSound);
+    } else {
+      // Preview for 3 seconds
+      startBGM(currentSound);
+      showToast('▶️ プレビュー中（タイマー開始で本再生）');
+      setTimeout(() => {
+        if (!running) { stopBGM(); updateBadge('off'); }
+      }, 3000);
+    }
+  });
+});
+
+volSlider.addEventListener('input', () => {
+  if (gainNode) gainNode.gain.value = volSlider.value / 100;
+});
+
+// ── Init ──────────────────────────────────────────────
+render();
+</script>
+</body>
+</html>

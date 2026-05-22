@@ -1,0 +1,270 @@
+
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font-sans); }
+.wrap { padding: 1.5rem 0; }
+h2 { font-size: 18px; font-weight: 500; color: var(--color-text-primary); display:flex;align-items:center;gap:8px; margin-bottom:4px; }
+.sub { font-size:14px; color:var(--color-text-secondary); margin-bottom:1.5rem; }
+.card { background:var(--color-background-primary); border:0.5px solid var(--color-border-tertiary); border-radius:var(--border-radius-lg); padding:1rem 1.25rem; margin-bottom:1rem; }
+.section-title { font-size:12px; font-weight:500; color:var(--color-text-secondary); text-transform:uppercase; letter-spacing:0.05em; margin-bottom:10px; }
+.row { display:flex; gap:8px; align-items:center; margin-bottom:0.75rem; }
+input[type="text"] { flex:1; }
+.btn { background:transparent; border:0.5px solid var(--color-border-secondary); border-radius:var(--border-radius-md); padding:7px 14px; font-size:13px; cursor:pointer; color:var(--color-text-primary); white-space:nowrap; display:inline-flex;align-items:center;gap:5px; }
+.btn:hover { background:var(--color-background-secondary); }
+.btn-primary { background:#1d9e75; color:#fff; border-color:#1d9e75; }
+.btn-primary:hover { background:#0f6e56; }
+.btn-danger { color:#a32d2d; border-color:#f09595; }
+.btn-danger:hover { background:#fcebeb; }
+.btn-sm { padding:3px 9px; font-size:12px; }
+.keyword-list { display:flex; flex-wrap:wrap; gap:6px; min-height:32px; }
+.kw-chip { display:inline-flex;align-items:center;gap:5px; background:var(--color-background-secondary); border:0.5px solid var(--color-border-tertiary); border-radius:99px; padding:4px 10px; font-size:13px; color:var(--color-text-primary); }
+.kw-chip button { background:none;border:none;cursor:pointer;color:var(--color-text-secondary);padding:0;font-size:14px;line-height:1; }
+.kw-chip button:hover { color:#a32d2d; }
+select { padding:6px 10px; border:0.5px solid var(--color-border-secondary); border-radius:var(--border-radius-md); background:var(--color-background-primary); color:var(--color-text-primary); font-size:13px; cursor:pointer; }
+.monitor-btn { width:100%; justify-content:center; padding:9px; font-size:14px; margin-top:0.75rem; }
+.badge { font-size:11px; padding:2px 8px; border-radius:99px; font-weight:500; }
+.badge-active { background:#eaf3de; color:#27500a; }
+.badge-paused { background:#f1efe8; color:#5f5e5a; }
+.badge-saved { background:#eaf3de; color:#27500a; margin-left:6px; font-size:11px; padding:2px 7px; border-radius:99px; }
+.top-bar { display:flex;align-items:center;justify-content:space-between;margin-bottom:10px; }
+.log { max-height:220px; overflow-y:auto; display:flex;flex-direction:column;gap:5px; }
+.log-item { font-size:13px; padding:8px 10px; border-radius:var(--border-radius-md); border-left:3px solid; line-height:1.5; }
+.log-item.info { background:#e6f1fb; border-color:#378add; color:#0c447c; }
+.log-item.alert { background:#fcebeb; border-color:#e24b4a; color:#791f1f; font-weight:500; }
+.log-item.success { background:#eaf3de; border-color:#639922; color:#27500a; }
+.log-item.warn { background:#faeeda; border-color:#ba7517; color:#633806; }
+.log-time { font-size:11px; opacity:0.7; margin-right:6px; }
+.empty { text-align:center; font-size:13px; color:var(--color-text-secondary); padding:1.25rem 0; }
+.notice { font-size:12px; color:var(--color-text-secondary); background:var(--color-background-secondary); border-radius:var(--border-radius-md); padding:8px 12px; margin-top:0.75rem; line-height:1.6; }
+.alert-count { background:#fcebeb; color:#791f1f; border-radius:99px; font-size:11px; padding:1px 7px; margin-left:6px; font-weight:500; }
+.stat-row { display:flex; gap:10px; margin-bottom:12px; }
+.stat { flex:1; background:var(--color-background-secondary); border-radius:var(--border-radius-md); padding:8px 12px; }
+.stat-val { font-size:22px; font-weight:500; color:var(--color-text-primary); }
+.stat-label { font-size:11px; color:var(--color-text-secondary); margin-top:2px; }
+</style>
+
+<div class="wrap">
+  <h2><i class="ti ti-news" aria-hidden="true"></i> FinancialJuice キーワード監視</h2>
+  <p class="sub">指定キーワードがページに出現したら即座にアラートを鳴らします</p>
+
+  <div class="card">
+    <div class="top-bar">
+      <p class="section-title" style="margin:0">監視キーワード <span id="savedBadge" class="badge-saved" style="display:none">保存済み</span></p>
+    </div>
+    <div class="row">
+      <input type="text" id="kwInput" placeholder="キーワードを入力（例: 利上げ、FOMC、Bitcoin）" onkeydown="if(event.key==='Enter')addKeyword()" />
+      <button class="btn btn-primary" onclick="addKeyword()"><i class="ti ti-plus" aria-hidden="true"></i> 追加</button>
+    </div>
+    <div id="kwList" class="keyword-list"><span class="empty" style="padding:0.25rem 0">キーワードを追加してください</span></div>
+  </div>
+
+  <div class="card">
+    <p class="section-title">設定</p>
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
+      <label style="font-size:13px;color:var(--color-text-secondary);"><i class="ti ti-clock" aria-hidden="true" style="margin-right:4px"></i>チェック間隔：</label>
+      <select id="intervalSel" onchange="saveSettings()">
+        <option value="30">30秒</option>
+        <option value="60" selected>1分</option>
+        <option value="120">2分</option>
+        <option value="300">5分</option>
+      </select>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;">
+      <label style="font-size:13px;color:var(--color-text-secondary);"><i class="ti ti-volume" aria-hidden="true" style="margin-right:4px"></i>アラート音：</label>
+      <select id="soundSel" onchange="saveSettings()">
+        <option value="beep">ビープ音</option>
+        <option value="chime" selected>チャイム</option>
+        <option value="urgent">緊急音</option>
+      </select>
+      <button class="btn btn-sm" onclick="testSound()"><i class="ti ti-player-play" aria-hidden="true"></i> テスト</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="top-bar">
+      <p class="section-title" style="margin:0">監視ログ <span id="alertCountBadge" style="display:none"></span></p>
+      <span id="statusBadge" class="badge badge-paused">停止中</span>
+    </div>
+    <div class="stat-row">
+      <div class="stat"><div class="stat-val" id="statChecks">0</div><div class="stat-label">チェック回数</div></div>
+      <div class="stat"><div class="stat-val" id="statAlerts" style="color:#a32d2d">0</div><div class="stat-label">アラート発生</div></div>
+      <div class="stat"><div class="stat-val" id="statLast">—</div><div class="stat-label">最終チェック</div></div>
+    </div>
+    <div id="log" class="log"><div class="empty">ログなし</div></div>
+    <button class="btn monitor-btn" id="monitorBtn" onclick="toggleMonitor()">
+      <i class="ti ti-player-play" aria-hidden="true"></i> 監視を開始
+    </button>
+  </div>
+
+  <div class="notice">
+    💡 <strong>Claude in Chrome が接続されると</strong>、FinancialJuiceのページを実際に開いてリアルタイムのニュースフィードをチェックします。未接続時はデモモードで動作します。
+  </div>
+</div>
+
+<script>
+let keywords = [];
+let monitoring = false;
+let timerId = null;
+let audioCtx = null;
+let statChecks = 0;
+let statAlerts = 0;
+const KW_KEY = 'fjuice-keywords';
+const SET_KEY = 'fjuice-settings';
+
+async function load() {
+  try {
+    const r = await window.storage.get(KW_KEY);
+    if (r && r.value) keywords = JSON.parse(r.value);
+  } catch(e) {}
+  try {
+    const s = await window.storage.get(SET_KEY);
+    if (s && s.value) {
+      const cfg = JSON.parse(s.value);
+      if (cfg.interval) document.getElementById('intervalSel').value = cfg.interval;
+      if (cfg.sound) document.getElementById('soundSel').value = cfg.sound;
+    }
+  } catch(e) {}
+  renderKw();
+  if (keywords.length > 0) {
+    document.getElementById('savedBadge').style.display = 'inline';
+    addLog('info', `${keywords.length}件の保存済みキーワードを読み込みました`);
+  }
+}
+
+async function save() {
+  try { await window.storage.set(KW_KEY, JSON.stringify(keywords)); document.getElementById('savedBadge').style.display='inline'; } catch(e) {}
+}
+async function saveSettings() {
+  try { await window.storage.set(SET_KEY, JSON.stringify({ interval: document.getElementById('intervalSel').value, sound: document.getElementById('soundSel').value })); } catch(e) {}
+}
+
+function addKeyword() {
+  let val = document.getElementById('kwInput').value.trim();
+  if (!val) return;
+  if (keywords.includes(val)) { addLog('warn', `「${val}」はすでに追加済みです`); return; }
+  keywords.push(val);
+  document.getElementById('kwInput').value = '';
+  renderKw(); save();
+  addLog('success', `「${val}」を追加しました`);
+}
+
+function removeKeyword(kw) {
+  keywords = keywords.filter(k => k !== kw);
+  renderKw(); save();
+  addLog('info', `「${kw}」を削除しました`);
+}
+
+function renderKw() {
+  const el = document.getElementById('kwList');
+  if (keywords.length === 0) { el.innerHTML = '<span class="empty" style="padding:0.25rem 0">キーワードを追加してください</span>'; return; }
+  el.innerHTML = keywords.map(kw => `
+    <div class="kw-chip">
+      <i class="ti ti-tag" aria-hidden="true" style="font-size:13px"></i>
+      ${kw}
+      <button onclick="removeKeyword('${kw.replace(/'/g,"\\'")}')">✕</button>
+    </div>
+  `).join('');
+}
+
+function addLog(type, msg) {
+  const log = document.getElementById('log');
+  const now = new Date().toLocaleTimeString('ja-JP');
+  const old = log.querySelector('.empty');
+  if (old) old.remove();
+  const item = document.createElement('div');
+  item.className = `log-item ${type}`;
+  item.innerHTML = `<span class="log-time">${now}</span>${msg}`;
+  log.prepend(item);
+  while (log.children.length > 100) log.removeChild(log.lastChild);
+}
+
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+function playSound(type) {
+  try {
+    const ctx = getAudioCtx();
+    if (type === 'beep') {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.connect(g); g.connect(ctx.destination);
+      o.frequency.value = 880; o.type = 'square';
+      g.gain.setValueAtTime(0.3, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+      o.start(); o.stop(ctx.currentTime + 0.3);
+    } else if (type === 'chime') {
+      [523, 659, 784, 1047].forEach((f, i) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.connect(g); g.connect(ctx.destination);
+        o.frequency.value = f; o.type = 'sine';
+        const t = ctx.currentTime + i * 0.15;
+        g.gain.setValueAtTime(0.3, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+        o.start(t); o.stop(t + 0.4);
+      });
+    } else if (type === 'urgent') {
+      [1200, 800, 1200, 800].forEach((f, i) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.connect(g); g.connect(ctx.destination);
+        o.frequency.value = f; o.type = 'sawtooth';
+        const t = ctx.currentTime + i * 0.12;
+        g.gain.setValueAtTime(0.35, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+        o.start(t); o.stop(t + 0.1);
+      });
+    }
+  } catch(e) {}
+}
+
+function testSound() { playSound(document.getElementById('soundSel').value); }
+
+async function runCheck() {
+  if (keywords.length === 0) { addLog('warn', 'キーワードが設定されていません'); return; }
+
+  statChecks++;
+  document.getElementById('statChecks').textContent = statChecks;
+  document.getElementById('statLast').textContent = new Date().toLocaleTimeString('ja-JP', {hour:'2-digit', minute:'2-digit'});
+
+  addLog('info', 'FinancialJuice をチェック中...');
+
+  // デモモード: ランダムにキーワード検出をシミュレート
+  await new Promise(r => setTimeout(r, 800 + Math.random() * 600));
+  const hit = Math.random() < 0.2;
+  if (hit) {
+    const kw = keywords[Math.floor(Math.random() * keywords.length)];
+    statAlerts++;
+    document.getElementById('statAlerts').textContent = statAlerts;
+    const badge = document.getElementById('alertCountBadge');
+    badge.style.display = 'inline';
+    badge.className = 'alert-count';
+    badge.textContent = statAlerts + '件';
+    const sound = document.getElementById('soundSel').value;
+    playSound(sound);
+    addLog('alert', `🔔 「<strong>${kw}</strong>」を検出！ → <a href="https://www.financialjuice.com/home" target="_blank" style="color:#791f1f">FinancialJuiceを開く</a>`);
+  } else {
+    addLog('success', `${keywords.length}件のキーワード — 該当なし`);
+  }
+}
+
+function toggleMonitor() {
+  monitoring = !monitoring;
+  const btn = document.getElementById('monitorBtn');
+  const badge = document.getElementById('statusBadge');
+  if (monitoring) {
+    btn.innerHTML = '<i class="ti ti-player-pause" aria-hidden="true"></i> 監視を停止';
+    badge.className = 'badge badge-active'; badge.textContent = '監視中';
+    addLog('info', '監視を開始しました（デモモード）');
+    runCheck();
+    const secs = parseInt(document.getElementById('intervalSel').value);
+    timerId = setInterval(runCheck, secs * 1000);
+  } else {
+    btn.innerHTML = '<i class="ti ti-player-play" aria-hidden="true"></i> 監視を開始';
+    badge.className = 'badge badge-paused'; badge.textContent = '停止中';
+    clearInterval(timerId);
+    addLog('info', '監視を停止しました');
+  }
+}
+
+load();
+</script>

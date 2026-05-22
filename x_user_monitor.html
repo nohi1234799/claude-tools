@@ -1,0 +1,234 @@
+
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+.wrap { padding: 1.5rem 0; font-family: var(--font-sans); }
+h2 { font-size: 18px; font-weight: 500; color: var(--color-text-primary); margin-bottom: 4px; display:flex;align-items:center;gap:8px; }
+.sub { font-size: 14px; color: var(--color-text-secondary); margin-bottom: 1.5rem; }
+.card { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); padding: 1rem 1.25rem; margin-bottom: 1rem; }
+.section-title { font-size: 12px; font-weight: 500; color: var(--color-text-secondary); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 10px; }
+.row { display: flex; gap: 8px; align-items: center; margin-bottom: 0.75rem; }
+input[type="text"] { flex: 1; }
+.btn { background: transparent; border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); padding: 7px 14px; font-size: 13px; cursor: pointer; color: var(--color-text-primary); white-space: nowrap; display:inline-flex;align-items:center;gap:5px; }
+.btn:hover { background: var(--color-background-secondary); }
+.btn-primary { background: #1d9e75; color: #fff; border-color: #1d9e75; }
+.btn-primary:hover { background: #0f6e56; }
+.btn-sm { padding: 4px 10px; font-size: 12px; }
+.user-item { display: flex; align-items: center; gap: 10px; padding: 9px 10px; background: var(--color-background-secondary); border-radius: var(--border-radius-md); margin-bottom: 6px; }
+.avatar { width: 32px; height: 32px; border-radius: 50%; background: #e6f1fb; display:flex;align-items:center;justify-content:center; font-size: 12px; font-weight: 500; color: #0c447c; flex-shrink:0; }
+.user-name { font-size: 14px; font-weight: 500; color: var(--color-text-primary); }
+.user-handle { font-size: 12px; color: var(--color-text-secondary); }
+.user-info { flex: 1; }
+.status-dot { width: 8px; height: 8px; border-radius: 50%; background: #ccc; flex-shrink:0; }
+.status-dot.active { background: #1d9e75; animation: pulse 2s infinite; }
+.status-dot.alerted { background: #e24b4a; }
+@keyframes pulse { 0%,100%{opacity:1}50%{opacity:0.4} }
+select { padding: 6px 10px; border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); background: var(--color-background-primary); color: var(--color-text-primary); font-size: 13px; cursor: pointer; }
+.log { max-height: 180px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
+.log-item { font-size: 13px; padding: 7px 10px; border-radius: var(--border-radius-md); border-left: 3px solid; }
+.log-item.info { background: #e6f1fb; border-color: #378add; color: #0c447c; }
+.log-item.alert { background: #fcebeb; border-color: #e24b4a; color: #791f1f; }
+.log-item.success { background: #eaf3de; border-color: #639922; color: #27500a; }
+.log-time { font-size: 11px; opacity: 0.7; margin-right: 6px; }
+.monitor-btn { width: 100%; margin-top: 0.75rem; justify-content: center; padding: 9px; font-size: 14px; }
+.badge { font-size: 11px; padding: 2px 8px; border-radius: 99px; font-weight: 500; }
+.badge-active { background: #eaf3de; color: #27500a; }
+.badge-paused { background: #f1efe8; color: #5f5e5a; }
+.empty { text-align: center; font-size: 13px; color: var(--color-text-secondary); padding: 1.25rem 0; }
+.notice { font-size: 12px; color: var(--color-text-secondary); background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 8px 12px; margin-top: 0.75rem; line-height: 1.6; }
+.saved-label { font-size: 11px; color: #27500a; background: #eaf3de; padding: 2px 7px; border-radius: 99px; margin-left: 4px; }
+.top-bar { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+</style>
+
+<div class="wrap">
+  <h2><i class="ti ti-bell" aria-hidden="true"></i> X ユーザー監視</h2>
+  <p class="sub">ユーザーは自動保存されます。次回から入力不要です。</p>
+
+  <div class="card">
+    <p class="section-title">監視ユーザー <span id="savedLabel" class="saved-label" style="display:none">保存済み</span></p>
+    <div class="row">
+      <input type="text" id="handleInput" placeholder="@ユーザー名（例: elonmusk）" onkeydown="if(event.key==='Enter')addUser()" />
+      <button class="btn btn-primary" onclick="addUser()"><i class="ti ti-plus" aria-hidden="true"></i> 追加</button>
+    </div>
+    <div id="userList"></div>
+  </div>
+
+  <div class="card">
+    <div class="top-bar">
+      <p class="section-title" style="margin:0">設定</p>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;">
+      <label style="font-size:13px;color:var(--color-text-secondary);"><i class="ti ti-clock" aria-hidden="true" style="margin-right:4px"></i>チェック間隔：</label>
+      <select id="intervalSel" onchange="saveSettings()">
+        <option value="1">1分おき</option>
+        <option value="2" selected>2分おき</option>
+        <option value="5">5分おき</option>
+        <option value="10">10分おき</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="top-bar">
+      <p class="section-title" style="margin:0">ログ</p>
+      <span id="statusBadge" class="badge badge-paused">停止中</span>
+    </div>
+    <div id="log" class="log"><div class="empty">ログなし</div></div>
+    <button class="btn monitor-btn" id="monitorBtn" onclick="toggleMonitor()">
+      <i class="ti ti-player-play" aria-hidden="true"></i> 監視を開始
+    </button>
+  </div>
+
+  <div class="notice">⚠️ ブラウザのCORS制限のため、このデモは動作をシミュレートしています。Claude in Chrome と連携すると実際にXページを確認できます。</div>
+</div>
+
+<script>
+let users = [];
+let monitoring = false;
+let timerId = null;
+let audioCtx = null;
+const STORAGE_KEY = 'x-monitor-users';
+const SETTINGS_KEY = 'x-monitor-settings';
+
+async function loadFromStorage() {
+  try {
+    const r = await window.storage.get(STORAGE_KEY);
+    if (r && r.value) {
+      users = JSON.parse(r.value).map(u => ({...u, status: 'idle'}));
+    }
+  } catch(e) {}
+  try {
+    const s = await window.storage.get(SETTINGS_KEY);
+    if (s && s.value) {
+      const cfg = JSON.parse(s.value);
+      document.getElementById('intervalSel').value = cfg.interval || '2';
+    }
+  } catch(e) {}
+  renderUsers();
+  if (users.length > 0) {
+    document.getElementById('savedLabel').style.display = 'inline';
+    addLog('info', `${users.length}人の保存済みユーザーを読み込みました`);
+  }
+}
+
+async function saveUsers() {
+  try {
+    await window.storage.set(STORAGE_KEY, JSON.stringify(users.map(u => ({handle: u.handle}))));
+    document.getElementById('savedLabel').style.display = 'inline';
+  } catch(e) {}
+}
+
+async function saveSettings() {
+  try {
+    const interval = document.getElementById('intervalSel').value;
+    await window.storage.set(SETTINGS_KEY, JSON.stringify({ interval }));
+  } catch(e) {}
+}
+
+function getInitials(h) { return h.substring(0,2).toUpperCase(); }
+
+function addUser() {
+  let val = document.getElementById('handleInput').value.trim().replace(/^@/,'');
+  if (!val) return;
+  if (users.find(u => u.handle === val)) { addLog('info', `@${val} はすでに追加済みです`); return; }
+  users.push({ handle: val, status: 'idle' });
+  document.getElementById('handleInput').value = '';
+  renderUsers();
+  saveUsers();
+  addLog('success', `@${val} を追加・保存しました`);
+}
+
+function removeUser(handle) {
+  users = users.filter(u => u.handle !== handle);
+  renderUsers();
+  saveUsers();
+  addLog('info', `@${handle} を削除しました`);
+}
+
+function renderUsers() {
+  const el = document.getElementById('userList');
+  if (users.length === 0) {
+    el.innerHTML = '<div class="empty">ユーザーを追加してください</div>';
+    return;
+  }
+  el.innerHTML = users.map(u => `
+    <div class="user-item">
+      <div class="avatar">${getInitials(u.handle)}</div>
+      <div class="user-info">
+        <div class="user-name">@${u.handle}</div>
+        <div class="user-handle"><a href="https://x.com/${u.handle}" target="_blank" style="color:var(--color-text-secondary);text-decoration:none;">x.com/${u.handle}</a></div>
+      </div>
+      <div class="status-dot ${u.status === 'checking' ? 'active' : u.status === 'alerted' ? 'alerted' : ''}"></div>
+      <button class="btn btn-sm" style="color:#a32d2d;border-color:#f09595;" onclick="removeUser('${u.handle}')"><i class="ti ti-trash" aria-hidden="true"></i></button>
+    </div>
+  `).join('');
+}
+
+function addLog(type, msg) {
+  const log = document.getElementById('log');
+  const now = new Date().toLocaleTimeString('ja-JP');
+  const old = log.querySelector('.empty');
+  if (old) old.remove();
+  const item = document.createElement('div');
+  item.className = `log-item ${type}`;
+  item.innerHTML = `<span class="log-time">${now}</span>${msg}`;
+  log.prepend(item);
+  while (log.children.length > 50) log.removeChild(log.lastChild);
+}
+
+function playAlert() {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    [880,1100,880].forEach((freq,i) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.frequency.value = freq; osc.type = 'sine';
+      const t = audioCtx.currentTime + i*0.18;
+      gain.gain.setValueAtTime(0.4, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t+0.15);
+      osc.start(t); osc.stop(t+0.15);
+    });
+  } catch(e) {}
+}
+
+async function checkUser(u) {
+  u.status = 'checking'; renderUsers();
+  addLog('info', `@${u.handle} を確認中...`);
+  await new Promise(r => setTimeout(r, 600 + Math.random()*400));
+  if (Math.random() < 0.12) {
+    u.status = 'alerted'; renderUsers();
+    addLog('alert', `🔔 @${u.handle} から新しいツイート！ → <a href="https://x.com/${u.handle}" target="_blank" style="color:#791f1f">確認する</a>`);
+    playAlert();
+    setTimeout(() => { u.status = 'idle'; renderUsers(); }, 5000);
+  } else {
+    u.status = 'idle'; renderUsers();
+    addLog('success', `@${u.handle} 新規ツイートなし`);
+  }
+}
+
+async function runCheck() {
+  if (users.length === 0) { addLog('info', '監視ユーザーが0人です'); return; }
+  for (const u of users) await checkUser(u);
+}
+
+function toggleMonitor() {
+  monitoring = !monitoring;
+  const btn = document.getElementById('monitorBtn');
+  const badge = document.getElementById('statusBadge');
+  if (monitoring) {
+    btn.innerHTML = '<i class="ti ti-player-pause" aria-hidden="true"></i> 監視を停止';
+    badge.className = 'badge badge-active'; badge.textContent = '監視中';
+    addLog('info', '監視を開始しました');
+    runCheck();
+    const mins = parseInt(document.getElementById('intervalSel').value);
+    timerId = setInterval(runCheck, mins * 60 * 1000);
+  } else {
+    btn.innerHTML = '<i class="ti ti-player-play" aria-hidden="true"></i> 監視を開始';
+    badge.className = 'badge badge-paused'; badge.textContent = '停止中';
+    clearInterval(timerId);
+    addLog('info', '監視を停止しました');
+  }
+}
+
+loadFromStorage();
+</script>
